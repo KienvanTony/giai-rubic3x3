@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RUBIK MASTER 3D</title>
+<meta name="claude:search" content="An interactive 3D Rubik's Cube 3x3 puzzle game. Drag to look around, turn layers, scramble, undo, and watch a step-by-step solution, in a neon navy design.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap">
+<style>
+:root {
+  color-scheme: dark;
+  --bg-0: #070b19;
+  --bg-1: #0e1530;
+  --surface: rgba(18, 26, 56, 0.78);
+  --surface-strong: rgba(23, 33, 70, 0.94);
+  --border: rgba(130, 160, 255, 0.22);
+  --text: #eef2ff;
+  --muted: #9aa7d4;
+  --accent: #38bdf8;
+  --accent-2: #a855f7;
+  --danger: #fb7185;
+  --radius-xl: 22px;
+  --radius-lg: 16px;
+  --radius-md: 12px;
+  --shadow: 0 20px 50px rgba(2, 6, 23, 0.65);
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100vh; }
+body {
+  background:
+    radial-gradient(900px 520px at 12% -5%, rgba(56, 189, 248, 0.18), transparent 60%),
+    radial-gradient(850px 560px at 90% 8%, rgba(168, 85, 247, 0.20), transparent 62%),
+    radial-gradient(700px 500px at 50% 100%, rgba(14, 165, 233, 0.12), transparent 65%),
+    linear-gradient(180deg, var(--bg-0) 0%, var(--bg-1) 100%);
+  color: var(--text);
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+header, main, footer {
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 12px 16px;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  background: var(--surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 14px 20px;
+  box-shadow: var(--shadow);
+}
+h1 {
+  margin: 0;
+  font-size: clamp(1.25rem, 2.2vw, 1.65rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  background: linear-gradient(90deg, #7dd3fc 0%, #c4b5fd 55%, #67e8f9 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+h1::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.85);
+  transform: rotate(15deg);
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 380px);
+  gap: 16px;
+  align-items: start;
+}
+.box {
+  background: var(--surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 16px;
+  box-shadow: var(--shadow);
+  transition: border-color 0.2s ease;
+}
+.box:hover { border-color: rgba(125, 211, 252, 0.34); }
+
+/* Hide gameplay/timer/best/difficulty controls so users cannot accidentally wipe an active solve plan */
+#moves, #scramble, #reset, #undo, #redo, #solve,
+#best, #count, #level,
+header .stat, footer .stat, footer label,
+.time, [data-stat="best"], [data-stat="moves"], [data-stat="time"], [data-stat="level"] {
+  display: none !important;
+}
+
+#stage {
+  height: min(64vh, 580px);
+  min-height: 320px;
+  position: relative;
+  touch-action: none;
+  cursor: grab;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background:
+    radial-gradient(circle at 50% 42%, rgba(99, 102, 241, 0.16), transparent 58%),
+    radial-gradient(ellipse 46% 12% at 50% 88%, rgba(0, 0, 0, 0.55), transparent 72%),
+    linear-gradient(165deg, rgba(17, 25, 54, 0.92), rgba(7, 11, 25, 0.96));
+  border: 1px solid var(--border);
+}
+#stage:active { cursor: grabbing; }
+#stage canvas { display: block; width: 100%; height: 100%; }
+#now {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 16px;
+  border-radius: 999px;
+  font: 800 1.25rem/1 'Be Vietnam Pro', system-ui;
+  letter-spacing: 0.08em;
+  color: #f5d0fe;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(192, 132, 252, 0.45);
+  box-shadow: 0 8px 24px rgba(168, 85, 247, 0.28);
+  pointer-events: none;
+}
+#now:empty { display: none; }
+
+button, select {
+  font: 700 0.92rem/1.15 'Be Vietnam Pro', system-ui, sans-serif;
+  color: var(--text);
+  background: linear-gradient(180deg, rgba(37, 52, 106, 0.9), rgba(22, 32, 70, 0.95));
+  border: 1px solid rgba(129, 140, 248, 0.35);
+  border-radius: var(--radius-md);
+  padding: 11px 10px;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+button:hover, select:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16), 0 8px 20px rgba(2, 6, 23, 0.45);
+  transform: translateY(-1px);
+}
+button:active { transform: translateY(0) scale(0.97); }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+select { background-color: var(--surface-strong); }
+
+.row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.row button, .row select { flex: 1 1 auto; }
+
+#apply {
+  background: linear-gradient(135deg, #0284c7 0%, #6366f1 55%, #a855f7 100%);
+  border-color: rgba(165, 243, 252, 0.5);
+  color: #fff;
+  box-shadow: 0 10px 26px rgba(99, 102, 241, 0.35);
+}
+#step {
+  background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+  border-color: rgba(125, 211, 252, 0.5);
+  color: #fff;
+}
+#msg {
+  min-height: 44px;
+  margin: 10px 0 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(9, 14, 34, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+#steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 124px;
+  overflow: auto;
+  padding: 4px 2px;
+}
+#steps span {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  background: rgba(30, 41, 89, 0.85);
+  border: 1px solid rgba(129, 140, 248, 0.25);
+}
+#steps .done { opacity: 0.38; text-decoration: line-through; }
+#steps .cur {
+  background: linear-gradient(135deg, #38bdf8, #a855f7);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 0 16px rgba(168, 85, 247, 0.55);
+}
+
+#entry { max-width: 560px; margin: 0 auto 14px; text-align: center; scroll-margin-top: 14px; }
+#guide { min-height: 64px; line-height: 1.55; color: #cbd5e1; font-size: 0.94rem; margin-bottom: 12px; }
+#net {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+  background: rgba(7, 11, 25, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+.face {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #050814;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.face.on { outline: 2px solid var(--accent); box-shadow: 0 0 18px rgba(56, 189, 248, 0.35); }
+.face button { aspect-ratio: 1; padding: 0; border: 1px solid rgba(0, 0, 0, 0.35); border-radius: 5px; }
+.face button.cur { outline: 3px solid #f472b6; outline-offset: -1px; transform: scale(1.06); z-index: 2; }
+#pal { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+#pal button { width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.55); }
+#warn { min-height: 22px; margin-top: 10px; color: var(--danger); font-size: 0.9rem; font-weight: 600; }
+
+footer {
+  margin-top: 14px;
+  margin-bottom: 24px;
+  background: var(--surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 12px 20px;
+  box-shadow: var(--shadow);
+}
+
+@media (max-width: 880px) {
+  main { grid-template-columns: 1fr; }
+  #stage {
+    position: sticky;
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    z-index: 20;
+    height: 40vh;
+    min-height: 250px;
+  }
+}
+</style></head><body>
+<header><h1>RUBIK MASTER 3D</h1><div class="stat">Time <b class="time">00:00.0</b> &nbsp; Best <b id="best">--</b></div></header>
+
+<main>
+<div class="box" id="stage"><div id="now"></div></div>
+<div>
+<section class="box" id="entry">
+<p id="guide" role="status"></p>
+<div id="net"></div>
+<div id="pal"></div>
+<p id="warn" role="alert"></p>
+<div class="row"><button id="back">Lùi 1 ô</button><button id="clear">Tô lại</button><button id="apply">Giải khối này</button></div>
+</section>
+<div class="box">
+<div id="moves"></div>
+<div class="row"><button id="scramble">Scramble</button><button id="reset">Reset</button></div>
+<div class="row"><button id="undo">↶ Undo</button><button id="redo">↷ Redo</button></div>
+<div class="row"><button id="solve">SOLVE</button></div>
+<div class="row"><button id="open">🎨 Nhập lại màu</button></div>
+<div class="row"><select id="speed" aria-label="Tốc độ xoay"><option value="500">Tốc độ thường</option><option value="1600" selected>Quay chậm</option><option value="3500">Siêu chậm</option></select></div>
+<div class="row"><button id="prev">Bước trước</button><button id="pause">Tự chạy</button><button id="step">Bước tiếp</button></div>
+<p id="msg" role="status">Tô màu khối của bạn ở trên, rồi bấm Giải khối này.</p>
+<div id="steps"></div>
+</div>
+</div>
+</main>
+
+<footer class="box">
+<div class="stat">Moves <b id="count">0</b></div>
+<div class="stat">Time <b class="time">00:00.0</b></div>
+<label>Difficulty <select id="level"><option value="6">Easy</option><option value="12" selected>Medium</option><option value="22">Hard</option></select></label>
+<button id="sound">Sound: on</button>
+</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cubejs@1.3.2/lib/cube.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cubejs@1.3.2/lib/solve.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const AXIS={R:['x',1],L:['x',-1],U:['y',1],D:['y',-1],F:['z',1],B:['z',-1]};
+let rest=0,cube,cubies=[],queue=[],anim=null,undo=[],redo=[],plan=[],at=0,auto=false,count=0,t0=0,elapsed=0,running=false,armed=false,sound=true,ready=false,audio;
+const stage=$('stage'),scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(36,1,.1,100),ren=new THREE.WebGLRenderer({antialias:true,alpha:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));stage.appendChild(ren.domElement);
+scene.add(new THREE.AmbientLight(0xffffff,.75));
+const sun=new THREE.DirectionalLight(0xffffff,.45);sun.position.set(3,6,8);scene.add(sun);
+const root=new THREE.Group(),pivot=new THREE.Group();scene.add(root);root.add(pivot);root.rotation.set(.5,-.65,0);
+function resize(){const w=stage.clientWidth-24,h=stage.clientHeight-24;ren.setSize(w,h);cam.aspect=w/h;cam.position.z=13/Math.min(1,w/h);cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+
+// R, L, U, D, F, B sticker colours
+const COLORS=[0xd91f2d,0xff7a00,0xffffff,0xffd500,0x00a651,0x0057d9];
+const body=new THREE.BoxGeometry(.98,.98,.98),face=new THREE.PlaneGeometry(.84,.84);
+const START={R:9,L:36,U:0,D:27,F:18,B:45};
+function build(str){
+  cubies.forEach(c=>c.parent.remove(c));cubies=[];
+  for(const x of[-1,0,1])for(const y of[-1,0,1])for(const z of[-1,0,1]){
+    const c=new THREE.Mesh(body,new THREE.MeshStandardMaterial({color:0x0b0d18,roughness:.5}));
+    c.position.set(x,y,z);
+    [[x===1,.495,0,0,0,Math.PI/2],[x===-1,-.495,0,0,0,-Math.PI/2],[y===1,0,.495,0,-Math.PI/2,0],[y===-1,0,-.495,0,Math.PI/2,0],[z===1,0,0,.495,0,0],[z===-1,0,0,-.495,0,Math.PI]]
+    .forEach(([on,px,py,pz,rx,ry],i)=>{
+      if(!on)return;
+      const [row,col]=[[1-y,1-z],[1-y,z+1],[z+1,x+1],[1-z,x+1],[1-y,x+1],[1-y,1-x]][i];
+      const color=COLORS['RLUDFB'.indexOf(str[START['RLUDFB'[i]]+row*3+col])]??0x555a70;
+      const s=new THREE.Mesh(face,new THREE.MeshStandardMaterial({color,roughness:.35}));
+      s.position.set(px,py,pz);s.rotation.set(rx,ry,0);c.add(s);
+    });
+    root.add(c);cubies.push(c);
+  }
+}
+function glow(c,on){[c,...c.children].forEach(m=>m.material.emissive.setHex(on?0x33246b:0))}
+function click(){
+  if(!sound)return;
+  try{audio=audio||new AudioContext();const o=audio.createOscillator(),g=audio.createGain();
+    o.type='triangle';o.frequency.value=260+Math.random()*80;g.gain.setValueAtTime(.12,audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.08);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.09)}catch(e){}
+}
+function begin(job){
+  const m=job.m,[axis,side]=AXIS[m[0]];
+  const angle=-side*Math.PI/2*(m[1]==='2'?2:m[1]==="'"?-1:1);
+  pivot.rotation.set(0,0,0);pivot.updateMatrixWorld(true);
+  const group=cubies.filter(c=>Math.round(c.position[axis])===side);
+  group.forEach(c=>{pivot.attach(c);glow(c,true)});
+  anim={job,axis,angle,group,start:performance.now(),dur:+$('speed').value};
+  $('now').textContent=m;click();
+}
+function finish(){
+  const{job,axis,angle,group}=anim;
+  pivot.rotation[axis]=angle;pivot.updateMatrixWorld(true);
+  group.forEach(c=>{
+    root.attach(c);glow(c,false);c.position.round();
+    const r=new THREE.Matrix4().makeRotationFromQuaternion(c.quaternion);
+    r.elements.forEach((v,i)=>r.elements[i]=Math.round(v));c.quaternion.setFromRotationMatrix(r);
+  });
+  cube.move(job.m);anim=null;rest=performance.now();
+  if(job.kind!=='scramble'){$('count').textContent=++count}
+  if(job.kind==='solve'){at++;showPlan();if(at===plan.length){auto=false;$('msg').textContent='Solved! Đã giải xong.'}}
+  if(job.kind==='back'){at--;showPlan()}
+  if(armed&&cube.isSolved()&&!queue.length)win();
+}
+function win(){
+  elapsed=performance.now()-(t0||performance.now());running=armed=false;
+  const key='rm3d-'+$('level').value;let old=0;
+  try{old=+localStorage.getItem(key)||0}catch(e){}
+  if(!old||elapsed<old){try{localStorage.setItem(key,elapsed)}catch(e){}}
+  showBest();$('msg').textContent='🎉 Solved in '+fmt(elapsed)+' with '+count+' moves!';
+}
+const fmt=ms=>String(Math.floor(ms/60000)).padStart(2,'0')+':'+(ms%60000/1000).toFixed(1).padStart(4,'0');
+function showBest(){let v=0;try{v=+localStorage.getItem('rm3d-'+$('level').value)||0}catch(e){}$('best').textContent=v?fmt(v):'--'}
+function showPlan(){
+  $('steps').replaceChildren(...plan.map((m,i)=>{const s=document.createElement('span');s.textContent=m;s.className=i<at?'done':i===at?'cur':'';return s}));
+  const m=plan[at];
+  if(m)$('msg').textContent=`Bước ${at+1}/${plan.length} (${m}): xoay mặt ${{U:'trên',D:'dưới',L:'trái',R:'phải',F:'trước',B:'sau'}[m[0]]} ${m[1]==='2'?'nửa vòng':m[1]==="'"?'ngược chiều kim đồng hồ':'theo chiều kim đồng hồ'} (nhìn thẳng vào mặt đó).`;
+}
+function dropPlan(){plan=[];at=0;auto=false;$('steps').textContent=''}
+const inverse=m=>m[1]==='2'?m:m[1]?m[0]:m+"'";
+const scrambling=()=>queue.some(j=>j.kind==='scramble')||anim?.job.kind==='scramble';
+function play(m,kind){
+  if(scrambling())return;
+  if(plan.length){queue=queue.filter(j=>j.kind!=='solve');dropPlan()}
+  if(armed&&!running){running=true;t0=performance.now()}
+  if(kind==='user'){undo.push(m);redo=[]}
+  queue.push({m,kind});
+}
+function reset(str){
+  if(anim){anim.group.forEach(c=>root.attach(c));anim=null}
+  queue=[];undo=[];redo=[];dropPlan();count=elapsed=t0=0;running=armed=false;
+  $('count').textContent=0;$('now').textContent='';$('msg').textContent='Tô màu khối của bạn ở trên, rồi bấm Giải khối này.';
+  cube=str?Cube.fromString(str):new Cube();build(cube.asString());
+}
+['U','D','L','R','F','B'].forEach(f=>[f,f+"'"].forEach((m,i)=>{
+  const b=document.createElement('button');b.textContent=m;b.style.gridRow=i+1;b.onclick=()=>play(m,'user');$('moves').appendChild(b);
+}));
+$('scramble').onclick=()=>{
+  reset();let last;
+  for(let i=0;i<+$('level').value;){
+    const f='UDLRFB'[Math.random()*6|0];if(f===last)continue;
+    last=f;queue.push({m:f+['',"'",'2'][Math.random()*3|0],kind:'scramble'});i++;
+  }
+  armed=true;$('msg').textContent='Timer starts on your first turn.';
+};
+$('reset').onclick=()=>reset();
+$('undo').onclick=()=>{if(scrambling()||!undo.length)return;const m=undo.pop();play(inverse(m),'undo');redo.push(m)};
+$('redo').onclick=()=>{if(scrambling()||!redo.length)return;const m=redo.pop();play(m,'redo');undo.push(m)};
+function runSolve(autoplay){
+  if(anim||queue.length)return;
+  if(cube.isSolved()){$('msg').textContent='Khối này đã hoàn chỉnh.';return}
+  if(!Cube.initSolver){$('msg').textContent='The solver did not load. Check your connection and reload.';return}
+  $('msg').textContent='Đang tính, lần đầu mất vài giây…';
+  setTimeout(()=>{
+    if(!ready){Cube.initSolver();ready=true}
+    if(anim||queue.length)return;
+    plan=cube.solve().trim().split(/\s+/);at=0;auto=autoplay;$('pause').textContent=autoplay?'Tạm dừng':'Tự chạy';armed=running=false;undo=[];redo=[];showPlan();
+  },60);
+}
+$('solve').onclick=()=>runSolve(true);
+$('prev').onclick=()=>{if(anim||queue.length||!at)return;auto=false;$('pause').textContent='Tự chạy';queue.push({m:inverse(plan[at-1]),kind:'back'})};
+
+const FACES='URFDLB',CSS={U:'#fff',R:'#d91f2d',F:'#00a651',D:'#ffd500',L:'#ff7a00',B:'#0057d9'};
+const NAME={U:'trắng',R:'đỏ',F:'xanh lá',D:'vàng',L:'cam',B:'xanh dương'};
+const SEQ=[2,1,5,4,0,3],ORDER=SEQ.flatMap(i=>[0,1,2,3,5,6,7,8].map(j=>i*9+j));
+const HOW={F:'Trắng ở trên, xanh lá quay về bạn.',R:'Từ vị trí đầu, xoay cả khối sang trái để tâm đỏ quay về bạn, trắng vẫn ở trên.',B:'Xoay cả khối sang trái thêm lần nữa để thấy tâm xanh dương.',L:'Xoay sang trái thêm lần nữa để thấy tâm cam.',U:'Về xanh lá phía trước, lật mặt trên về phía bạn (xanh dương ở trên, xanh lá ở dưới).',D:'Về xanh lá phía trước, lật mặt dưới lên phía bạn (xanh lá ở trên, xanh dương ở dưới).'};
+let paintState,cur;
+function paint(){
+  [...FACES].forEach((f,i)=>{
+    $('f'+f).classList.toggle('on',cur>=0&&(cur/9|0)===i);
+    [...$('f'+f).children].forEach((b,j)=>{b.style.background=CSS[paintState[i*9+j]]||'#666';b.classList.toggle('cur',cur===i*9+j)});
+  });
+  const i=cur/9|0,f=FACES[i],j=cur%9;
+  $('guide').textContent=cur<0?'Đã tô đủ. Kiểm tra lại rồi bấm Giải khối này.':`Mặt ${SEQ.indexOf(i)+1}/6 (tâm ${NAME[f]}). ${HOW[f]} Tô ô hàng ${(j/3|0)+1}, cột ${j%3+1}.`;
+  $('warn').textContent='';
+  if(anim){anim.group.forEach(c=>root.attach(c));anim=null}
+  queue=[];dropPlan();$('now').textContent='';
+  build(paintState.map(c=>c||'X').join(''));
+  const view={F:[.5,-.6],R:[.5,-2.17],B:[.5,-3.74],L:[.5,.97],U:[.95,-.5],D:[-.95,-.5]}[f]||[.55,-.7];
+  root.rotation.set(view[0],view[1],0);
+}
+function blank(){paintState=Array.from({length:54},(_,i)=>i%9===4?FACES[i/9|0]:'');cur=ORDER[0];paint()}
+const POS=['1/2','2/3','2/2','3/2','2/1','2/4'];
+[...FACES].forEach((f,i)=>{
+  const d=document.createElement('div');d.className='face';d.id='f'+f;d.style.gridArea=POS[i];
+  for(let j=0;j<9;j++){const b=document.createElement('button');b.setAttribute('aria-label',NAME[f]+' ô '+(j+1));b.onclick=()=>{if(j!==4){cur=i*9+j;paint()}};d.appendChild(b)}
+  $('net').appendChild(d);
+  const p=document.createElement('button');p.style.background=CSS[f];p.setAttribute('aria-label',NAME[f]);
+  p.onclick=()=>{if(cur<0)return;paintState[cur]=f;cur=ORDER.slice(ORDER.indexOf(cur)+1).find(x=>!paintState[x])??ORDER.find(x=>!paintState[x])??-1;paint()};
+  $('pal').appendChild(p);
+});
+const parity=a=>a.reduce((n,v,i)=>n+a.slice(i+1).filter(w=>w<v).length,0)%2,sum=a=>a.reduce((x,y)=>x+y,0);
+$('open').onclick=()=>{$('entry').hidden=!$('entry').hidden;if(!$('entry').hidden)$('entry').scrollIntoView({behavior:'smooth'})};
+$('back').onclick=()=>{const k=cur<0?ORDER.length:ORDER.indexOf(cur);if(k>0){cur=ORDER[k-1];paintState[cur]='';paint()}};
+$('clear').onclick=blank;
+$('apply').onclick=()=>{
+  const bad=[...FACES].filter(f=>paintState.filter(c=>c===f).length!==9);
+  if(bad.length){$('warn').textContent='Mỗi màu phải đúng 9 ô. Đang sai: '+bad.map(f=>NAME[f]+' ('+paintState.filter(c=>c===f).length+')').join(', ');return}
+  const str=paintState.join(''),c=Cube.fromString(str),k=c.toJSON();
+  if(!(c.asString()===str&&new Set(k.cp).size===8&&new Set(k.ep).size===12&&sum(k.co)%3===0&&sum(k.eo)%2===0&&parity(k.cp)===parity(k.ep))){$('warn').textContent='Khối này không xoay ra được. Hãy kiểm tra lại các ô đã tô.';return}
+  reset(str);root.rotation.set(.55,-.7,0);$('entry').hidden=true;
+  scrollTo({top:0,behavior:'smooth'});runSolve(false);
+};
+blank();
+function next(){if(!anim&&!queue.length&&at<plan.length)queue.push({m:plan[at],kind:'solve'})}
+$('pause').onclick=()=>{auto=!auto&&plan.length>0;$('pause').textContent=auto?'Tạm dừng':'Tự chạy'};
+$('step').onclick=()=>{auto=false;$('pause').textContent='Tự chạy';next()};
+$('sound').onclick=()=>{sound=!sound;$('sound').textContent='Sound: '+(sound?'on':'off')};
+$('level').onchange=()=>{reset();showBest()};
+let drag=null;
+stage.onpointerdown=e=>{drag=[e.clientX,e.clientY];stage.setPointerCapture(e.pointerId)};
+stage.onpointermove=e=>{
+  if(!drag)return;
+  root.rotation.y+=(e.clientX-drag[0])*.008;
+  root.rotation.x=Math.max(-1.4,Math.min(1.4,root.rotation.x+(e.clientY-drag[1])*.008));
+  drag=[e.clientX,e.clientY];
+};
+stage.onpointerup=stage.onpointercancel=()=>drag=null;
+function loop(now){
+  requestAnimationFrame(loop);
+  if(!anim){if(queue.length)begin(queue.shift());else if(auto&&now-rest>800)next()}
+  if(anim){
+    const p=Math.min(1,Math.max(0,(now-anim.start)/anim.dur));
+    pivot.rotation[anim.axis]=anim.angle*p*p*(3-2*p);
+    if(p===1)finish();
+  }
+  document.querySelectorAll('.time').forEach(t=>t.textContent=fmt(running?performance.now()-t0:elapsed));
+  
+  ren.render(scene,cam);
+}
+reset();showBest();paint();requestAnimationFrame(loop);
+</script></body></html>
